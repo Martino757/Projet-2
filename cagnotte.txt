@@ -1,0 +1,69 @@
+---
+- name: Mini-projet – serveur web Nginx
+  hosts: client1
+  become: true
+  gather_facts: true
+
+  vars:
+    titre: Portail Télécoms
+    paquets:
+      - nginx
+      - whois
+      - jq
+    utilisateurs:
+      carol: /bin/bash
+      dave: /bin/sh
+
+  tasks:
+    - name: Installer les paquets
+      ansible.builtin.package:
+        name: "{{ paquets }}"
+        state: present
+
+    - name: Démarrer et activer Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+    - name: Créer la page d’accueil
+      ansible.builtin.copy:
+        dest: /var/www/html/index.html
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          <!doctype html>
+          <html lang="fr">
+          <head>
+            <meta charset="utf-8">
+            <title>{{ titre }}</title>
+          </head>
+          <body>
+            <h1>{{ titre }}</h1>
+            <p>Nom d’hôte : {{ ansible_facts.hostname }}</p>
+            <p>Adresse IP : {{ ansible_host }}</p>
+          </body>
+          </html>
+
+    - name: Créer les utilisateurs
+      ansible.builtin.user:
+        name: "{{ item.key }}"
+        shell: "{{ item.value }}"
+        state: present
+      loop: "{{ utilisateurs | dict2items }}"
+
+    - name: Masquer la version de Nginx
+      ansible.builtin.copy:
+        dest: /etc/nginx/conf.d/security.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: "server_tokens off;\n"
+      notify: Recharger Nginx
+
+  handlers:
+    - name: Recharger Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
